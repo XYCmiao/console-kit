@@ -15,7 +15,7 @@ with open(Gen / 'config' / 'datas.json', 'r', encoding='utf-8') as f:
 
 salt = Data["UserData"]["salt"]
 Hash = hashlib.sha256((salt + password).encode("utf-8")).hexdigest()
-if Hash == Data["UserData"]["password"]:
+if Hash == Data["UserData"]["password"] and username == Data["UserData"]["name"]:
     print("yes")
 else:
     print("no")

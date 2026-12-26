@@ -2,11 +2,11 @@
 #include <windows.h>
 #include <conio.h>
 #include <string>
-#include "main.h"
 #include <fstream>
 #include <filesystem>
 #include <system_error>
 #include <algorithm>
+#include <sstream>
 
 std::string run_cmd(const std::string& cmd) {
     std::string result;
@@ -280,12 +280,21 @@ int LoginUser(){
     Sleep(1000);
     std::string Ret = run_cmd("python src/python/login.py"); //让python去将用户密码进行比对
     std::remove("temp\\userdata.b");
-    if(Ret == "yes\n"){
+    if(Ret == "yes\n" ){
         return 1; //True 
     }else if(Ret == "false\n"){
         return 0; //False
     }
     return 0;
+}
+std::vector<std::string> Tokenize(const std::string& cmd) {
+    std::istringstream iss(cmd);
+    std::vector<std::string> tokens;
+    std::string word;
+    while (iss >> word) {
+        tokens.push_back(word);
+    }
+    return tokens;
 }
 int routine_while(){
     std::string name = run_cmd("python src/python/readjson.py Username");
@@ -297,6 +306,19 @@ int routine_while(){
         std::string command;
         std::cout << "\033[32m" << name << "@"<< hostname<<":~$ " << "\033[0m";
         std::getline(std::cin, command);
+        auto isSpace = [](unsigned char ch) {
+            return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n';
+        };
+        while (!command.empty() && isSpace(static_cast<unsigned char>(command.back()))) {
+            command.pop_back();
+        }
+        while (!command.empty() && isSpace(static_cast<unsigned char>(command.front()))) {
+            command.erase(0, 1);
+        }
+        auto Tokens = Tokenize(command);
+        if(Tokens[0] == "exit"){ //退出
+            return 0;
+        }
     }
     return 0;
 }
