@@ -330,8 +330,8 @@ int routine_while(){
             std::cout << run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" Version") << std::endl;
         }else if (Tokens[0] == "clear" || Tokens[0] == "cls") {
             std::cout << "\033[2J\033[3J\033[H" << std::flush;
-        }else if (Tokens[0] == "clear" || Tokens[0] == "cls") {
-            
+        }else if (Tokens[0] == "cd") {
+            std::cout << "N"; //暂时未做成
         }
     }
     return 0;
