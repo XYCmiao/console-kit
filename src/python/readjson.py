@@ -27,3 +27,12 @@ elif sys.argv[1] == 'Username':
     with open(Gen / 'config' / 'datas.json', 'r', encoding='utf-8') as f:
         data = json.load(f)
     print(data['UserData']['name'])
+elif sys.argv[1] == 'Version':
+    Gen = p.parent.parent.parent #获取当前文件的根目录
+    with open(Gen / 'config' / 'version.json', 'r', encoding='utf-8') as f:
+        data = json.load(f)
+        name = data["name"]
+        version = data["version"]
+        build = data["build"]
+        print(f"{'NAME':<15}{'VERSION':<15}{'BUILD'}")
+        print(f"{name:<15}{version:<15}{build}")

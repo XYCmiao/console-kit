@@ -17,6 +17,6 @@ salt = secrets.token_hex(16)
 Data["UserData"]["name"] = username
 Data["UserData"]["password"] = hashlib.sha256((salt + password).encode("utf-8")).hexdigest()
 Data["UserData"]["salt"] = salt
-Json = json.dumps(Data)
+Json = json.dumps(Data, indent=4)
 with open(Gen / 'config' / 'datas.json', 'w', encoding='utf-8') as f:
     f.write(Json)

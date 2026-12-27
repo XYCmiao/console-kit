@@ -1,5 +1,4 @@
 #include <iostream>
-#include <windows.h>
 #include <conio.h>
 #include <string>
 #include <fstream>
@@ -7,7 +6,9 @@
 #include <system_error>
 #include <algorithm>
 #include <sstream>
+#include <windows.h>
 
+std::filesystem::path homeDir = std::filesystem::current_path(); //默认路径
 std::string run_cmd(const std::string& cmd) {
     std::string result;
     FILE* pipe = _popen(cmd.c_str(), "r");
@@ -46,7 +47,7 @@ void opening(){
         std::cout << Logo[i];
         if(Logo[i] != ' ') Sleep(1);
     }
-    std::string Pyout = run_cmd("python src/python/readjson.py LogoSecond");
+    std::string Pyout = run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" LogoSecond");
     int Ls = std::stoi(Pyout); //读取json文件中的LogoSecond值，因为C++中没有读取json文件的库，所以使用python来读取
     for(int i=0;i<3;i++){
         system("cls");
@@ -151,6 +152,7 @@ void RegisterUser(){
     while (c != '\r' && c != '\n'){
         std::cout << "\r";
         std::cout << "\033[0mConfirm password: ";
+
         for(int i=0;i<20;i++){
             if(ConfirmPassword[i] == '\0'){
                 std::cout << "\033[33m_";
@@ -190,8 +192,9 @@ void RegisterUser(){
         Data << Username << "\n" << password;
         Data.close();
         Sleep(1000);
-        run_cmd("python src/python/register.py"); //让python去将用户密码写入json
+        run_cmd("python \"" + homeDir.string() + "\\src\\python\\register.py\"");
         std::remove("temp\\userdata.b");
+        std::cout << "\033[0m";
         return; //成功注册
     }
 }
@@ -278,7 +281,7 @@ int LoginUser(){
     Data << Username << "\n" << password;
     Data.close();
     Sleep(1000);
-    std::string Ret = run_cmd("python src/python/login.py"); //让python去将用户密码进行比对
+    std::string Ret = run_cmd("python \"" + homeDir.string() + "\\src\\python\\login.py\"");
     std::remove("temp\\userdata.b");
     if(Ret == "yes\n" ){
         return 1; //True 
@@ -297,7 +300,7 @@ std::vector<std::string> Tokenize(const std::string& cmd) {
     return tokens;
 }
 int routine_while(){
-    std::string name = run_cmd("python src/python/readjson.py Username");
+    std::string name = run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" Username");
     name.erase(std::remove(name.begin(), name.end(), '\n'), name.end());
     name.erase(std::remove(name.begin(), name.end(), '\r'), name.end());
     const char* host = std::getenv("COMPUTERNAME");
@@ -315,19 +318,33 @@ int routine_while(){
         while (!command.empty() && isSpace(static_cast<unsigned char>(command.front()))) {
             command.erase(0, 1);
         }
-        auto Tokens = Tokenize(command);
+        std::vector<std::string> Tokens;
+        if(!command.empty()){
+            Tokens = Tokenize(command);
+        }else{
+            continue;
+        } 
         if(Tokens[0] == "exit"){ //退出
             return 0;
+        }else if(Tokens[0] == "version"){
+            std::cout << run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" Version") << std::endl;
+        }else if (Tokens[0] == "clear" || Tokens[0] == "cls") {
+            std::cout << "\033[2J\033[3J\033[H" << std::flush;
+        }else if (Tokens[0] == "clear" || Tokens[0] == "cls") {
+            
         }
     }
     return 0;
 }
 int main(){
-    opening();
-    std::string Pyout = run_cmd("python src/python/readjson.py IsUserDataEmpty"); //读取json文件中的IsUserDataEmpty值
+    //opening();
+    //std::cout << homeDir.string() << std::endl;
+    LOGIN_RE:
+    std::string Pyout = run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" IsUserDataEmpty"); //读取json文件中的IsUserDataEmpty值
     size_t PwError = 0;
     if(Pyout == "null\n"){//如果IsUserDataEmpty为True，则说明没有用户数据，需要注册
         RegisterUser();
+        goto LOGIN_RE;
     }else if(Pyout == "has\n"){
         login:
         if(LoginUser() == 1){
