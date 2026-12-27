@@ -291,27 +291,81 @@ int LoginUser(){
     return 0;
 }
 std::vector<std::string> Tokenize(const std::string& cmd) {
-    std::istringstream iss(cmd);
     std::vector<std::string> tokens;
-    std::string word;
-    while (iss >> word) {
-        tokens.push_back(word);
+    std::string Temp;
+    size_t o = 0;
+    bool InString = false;
+    while(cmd[o] != 0){
+        if(InString){
+            if(cmd[o] == '\"'){
+                InString = false;
+                tokens.push_back(Temp);
+                Temp.clear();
+            }else{
+                Temp += cmd[o];
+            }
+        }else{
+            if(cmd[o] == ' '){
+                tokens.push_back(Temp);
+                Temp.clear();
+            }else if(cmd[o] == '\"'){
+                InString = true; //直接变成true
+                tokens.push_back(Temp);
+                Temp.clear();
+            }else{
+                Temp += cmd[o];
+            }            
+        }
+        o++;
     }
+    if (!Temp.empty()) {
+        tokens.push_back(Temp);
+    }
+
+    // 兜底清理空字符串
+    tokens.erase(
+        std::remove_if(tokens.begin(), tokens.end(),
+                       [](const std::string& s) { return s.empty(); }),
+        tokens.end()
+    );
     return tokens;
 }
+std::string DisplayPath(const std::filesystem::path& cwd,
+                        const std::filesystem::path& home) {
+    std::error_code ec;
+    std::filesystem::path c = std::filesystem::weakly_canonical(cwd, ec);
+    std::filesystem::path h = std::filesystem::weakly_canonical(home, ec);
+
+    if (c == h) return "~";
+
+    std::filesystem::path rel = c.lexically_relative(h);
+    if (!rel.empty()) {
+        std::string relStr = rel.generic_string();
+        if (relStr != ".." && relStr.rfind("../", 0) != 0) {
+            return "~/" + relStr;
+        }
+    }
+
+    return c.generic_string();
+}
 int routine_while(){
-    std::string name = run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" Username");
+    std::string cwd = std::getenv("USERPROFILE"); //执行目录，指向用户
+    std::string up = std::getenv("USERPROFILE"); //根目录，不能改
+
+    std::string name = run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" Username"); //获取名字
+
     name.erase(std::remove(name.begin(), name.end(), '\n'), name.end());
     name.erase(std::remove(name.begin(), name.end(), '\r'), name.end());
-    const char* host = std::getenv("COMPUTERNAME");
-    std::string hostname = host ? host : "localhost";
+
+    const char* host = std::getenv("COMPUTERNAME"); //本机名字
+    std::string hostname = host ? host : "localhost"; //找不到名字就用localhost
     while(true){
         std::string command;
-        std::cout << "\033[32m" << name << "@"<< hostname<<":~$ " << "\033[0m";
-        std::getline(std::cin, command);
+        std::cout << "\033[32m" << name << "@"<< hostname<<":" << DisplayPath(cwd ,up) <<"$ " << "\033[0m"; //输入提示
+        std::getline(std::cin, command); //获取输入
         auto isSpace = [](unsigned char ch) {
             return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n';
-        };
+        }; //清理字符
         while (!command.empty() && isSpace(static_cast<unsigned char>(command.back()))) {
             command.pop_back();
         }
@@ -331,7 +385,28 @@ int routine_while(){
         }else if (Tokens[0] == "clear" || Tokens[0] == "cls") {
             std::cout << "\033[2J\033[3J\033[H" << std::flush;
         }else if (Tokens[0] == "cd") {
-            std::cout << "N"; //暂时未做成
+            std::string arg = (Tokens.size() >= 2) ? Tokens[1] : "~";
+
+            std::filesystem::path target;
+            if (arg == "~") {
+                target = up;
+            } else {
+                std::filesystem::path p(arg);
+                if (p.is_absolute()) {
+                    target = p;
+                } else {
+                    target = cwd / p;   // 相对当前目录
+                }
+            }
+
+            std::error_code ec;
+            target = std::filesystem::weakly_canonical(target, ec);
+
+            if (ec || !std::filesystem::exists(target) || !std::filesystem::is_directory(target)) {
+                std::cout << "\033[31mcd: " << arg << ": No such directory\n\033[0m";
+            } else {
+                cwd = target.string();   // 只改 cwd，不改 up
+            }
         }
     }
     return 0;
