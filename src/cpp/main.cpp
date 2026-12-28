@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <sstream>
 #include <windows.h>
+#include <cstdlib>
 
 std::filesystem::path homeDir = std::filesystem::current_path(); //默认路径
 std::string run_cmd(const std::string& cmd) {
@@ -388,9 +389,9 @@ int routine_while(){
             std::string arg = (Tokens.size() >= 2) ? Tokens[1] : "~";
 
             std::filesystem::path target;
-            if (arg == "~") {
+            if(arg == "~") {
                 target = up;
-            } else {
+            }else{
                 std::filesystem::path p(arg);
                 if (p.is_absolute()) {
                     target = p;
@@ -402,17 +403,20 @@ int routine_while(){
             std::error_code ec;
             target = std::filesystem::weakly_canonical(target, ec);
 
-            if (ec || !std::filesystem::exists(target) || !std::filesystem::is_directory(target)) {
+            if(ec || !std::filesystem::exists(target) || !std::filesystem::is_directory(target)){
                 std::cout << "\033[31mcd: " << arg << ": No such directory\n\033[0m";
-            } else {
+            }else{
+                std::filesystem::current_path(target, ec);
                 cwd = target.string();   // 只改 cwd，不改 up
             }
+        }else if (Tokens[0] == "pwd") {
+            std::cout << cwd << '\n';
         }
     }
     return 0;
 }
 int main(){
-    //opening();
+    opening();
     //std::cout << homeDir.string() << std::endl;
     LOGIN_RE:
     std::string Pyout = run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" IsUserDataEmpty"); //读取json文件中的IsUserDataEmpty值
