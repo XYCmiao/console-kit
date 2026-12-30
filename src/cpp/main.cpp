@@ -379,6 +379,7 @@ int routine_while(){
         }else{
             continue;
         } 
+        
         if(Tokens[0] == "exit"){ //退出
             return 0;
         }else if(Tokens[0] == "version"){
@@ -411,16 +412,86 @@ int routine_while(){
             }
         }else if (Tokens[0] == "pwd") {
             std::cout << cwd << '\n';
+        }else if (Tokens[0] == "ls") {
+            std::filesystem::path File = cwd;
+            if(Tokens.size() > 1){
+                if(Tokens[1] == "~"){ //遍历 根目录
+                    File = up;
+                }else if(Tokens[1].rfind("~/", 0) == 0 || Tokens[1].rfind("~\\", 0) == 0){
+                    File = std::filesystem::path(up) / Tokens[1].substr(2);
+                }else{
+                   File = Tokens[1]; 
+                }
+                
+            }
+            if(std::filesystem::exists(File)){ //路径是否存在
+                for(const auto& entry : std::filesystem::directory_iterator(File)){
+                    if(entry.is_regular_file()){
+                        std::cout << entry.path().filename().string() << std::endl;
+                    }else if(entry.is_directory()){
+                        std::cout << entry.path().filename().string() <<"/"<< std::endl;
+                    }
+                }
+            }else{
+                std::cout << "\033[31mThe path doesn't exist!" << "\033[0m\n";
+            }
+
+        }else if(Tokens[0] == "cat"){
+            std::filesystem::path File = cwd;
+            if(Tokens.size() > 1){
+                if(Tokens[1] == "~"){ //遍历 根目录
+                    File = up;
+                }else if(Tokens[1].rfind("~/", 0) == 0 || Tokens[1].rfind("~\\", 0) == 0){
+                    File = std::filesystem::path(up) / Tokens[1].substr(2);
+                }else{
+                   File = Tokens[1]; 
+                }
+                
+            } //复用ls的逻辑
+            if(std::filesystem::exists(File) && std::filesystem::is_regular_file(File)){ //路径是否存在
+                std::ifstream OpenFile(File.string());
+                if(OpenFile.is_open()){
+                    std::cout << OpenFile.rdbuf() << std::endl;
+                }else{
+                    std::cout << "\033[31mThe file cannot be opened!" << "\033[0m\n";
+                }
+            }else{
+                std::cout << "\033[31mThe file doesn't exist!" << "\033[0m\n";
+            }
+        }else if(Tokens[0] == "stat"){
+           std::filesystem::path File = cwd;
+            if(Tokens.size() > 1){
+                if(Tokens[1] == "~"){ //遍历 根目录
+                    File = up;
+                }else if(Tokens[1].rfind("~/", 0) == 0 || Tokens[1].rfind("~\\", 0) == 0){
+                    File = std::filesystem::path(up) / Tokens[1].substr(2);
+                }else{
+                   File = Tokens[1]; 
+                }
+                
+            } //复用ls的逻辑
+            if(std::filesystem::exists(File) && std::filesystem::is_regular_file(File)){ //路径是否存在
+                std::filesystem::file_time_type Last_write_time = std::filesystem::last_write_time(File);
+                std::string File_name = File.filename().string();
+                auto size = std::filesystem::file_size(File);
+
+                auto sctp = std::chrono::time_point_cast<std::chrono::system_clock::duration>(Last_write_time - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now());
+            }
         }
     }
     return 0;
 }
-int main(){
-    opening();
+int main(int argc, char* argv[]){
+    //opening();
     //std::cout << homeDir.string() << std::endl;
+    if(argc > 1 && (strcmp(argv[1], "--debug")) == 0){
+        routine_while();
+        return 0;
+    }
     LOGIN_RE:
     std::string Pyout = run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" IsUserDataEmpty"); //读取json文件中的IsUserDataEmpty值
     size_t PwError = 0;
+
     if(Pyout == "null\n"){//如果IsUserDataEmpty为True，则说明没有用户数据，需要注册
         RegisterUser();
         goto LOGIN_RE;
