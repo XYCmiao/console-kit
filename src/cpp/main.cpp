@@ -349,6 +349,37 @@ std::string DisplayPath(const std::filesystem::path& cwd,
 
     return c.generic_string();
 }
+std::uintmax_t GetDirectorySize(const std::filesystem::path& dir) {
+    std::uintmax_t total = 0;
+    
+    // 使用 recursive_directory_iterator 递归遍历所有嵌套条目
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(
+             dir, 
+             std::filesystem::directory_options::skip_permission_denied)) // 跳过无权限目录，防止崩溃
+    {
+        // 只累加普通文件的大小
+        if (entry.is_regular_file()) {
+            std::error_code ec;
+            auto size = entry.file_size(ec);
+            if (!ec) { // 获取成功才累加
+                total += size;
+            }
+        }
+    }
+    return total;
+}
+double Byte2KB(unsigned long long byte){
+    return static_cast<float>(byte) / 1024;
+}
+double Byte2MB(unsigned long long byte){
+    return static_cast<float>(byte) / 1024 / 1024;
+}
+double Byte2GB(unsigned long long byte){
+    return static_cast<float>(byte) / 1024 / 1024 / 1024;
+}
+double Byte2TB(unsigned long long byte){
+    return static_cast<float>(byte) / 1024 / 1024 / 1024 / 1024;
+}
 int routine_while(){
     std::string cwd = std::getenv("USERPROFILE"); //执行目录，指向用户
     std::string up = std::getenv("USERPROFILE"); //根目录，不能改
@@ -379,8 +410,10 @@ int routine_while(){
         }else{
             continue;
         } 
-        
-        if(Tokens[0] == "exit"){ //退出
+        if(Tokens[0] == "help"){ //帮助
+            std::string Help = run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" Help");
+            std::cout << Help; //别加换行
+        }else if(Tokens[0] == "exit"){ //退出
             return 0;
         }else if(Tokens[0] == "version"){
             std::cout << run_cmd("python \"" + homeDir.string() + "\\src\\python\\readjson.py\" Version") << std::endl;
@@ -456,7 +489,7 @@ int routine_while(){
                     std::cout << "\033[31mThe file cannot be opened!" << "\033[0m\n";
                 }
             }else{
-                std::cout << "\033[31mThe file doesn't exist!" << "\033[0m\n";
+                std::cout << "\033[31mThe file cannot be opened!" << "\033[0m\n";
             }
         }else if(Tokens[0] == "stat"){
            std::filesystem::path File = cwd;
@@ -470,13 +503,49 @@ int routine_while(){
                 }
                 
             } //复用ls的逻辑
-            if(std::filesystem::exists(File) && std::filesystem::is_regular_file(File)){ //路径是否存在
+            if(!std::filesystem::exists(File)){ //是否不存在
+                std::cout << "\033[31mThe file cannot be opened!" << "\033[0m\n";
+            }else if(std::filesystem::is_regular_file(File)){ //是不是文件
+                static const std::string units[] = {"B", "KB", "MB", "GB", "TB"}; //类型
                 std::filesystem::file_time_type Last_write_time = std::filesystem::last_write_time(File);
                 std::string File_name = File.filename().string();
                 auto size = std::filesystem::file_size(File);
-
+                int i = 0;
+                double Byte = static_cast<double>(size);
+                while (Byte >= 1024.0 && i < 4) {
+                    Byte /= 1024.0;
+                    i++;
+                }
                 auto sctp = std::chrono::time_point_cast<std::chrono::system_clock::duration>(Last_write_time - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now());
+                std::time_t tt = std::chrono::system_clock::to_time_t(sctp);
+                std::tm local = *std::localtime(&tt);
+                std::cout << "File name: " << File_name << std::endl;
+                std::cout << "File size: " << std::fixed << std::setprecision(2) << Byte << units[i] << std::endl;
+                std::cout << "Last write time: " << std::put_time(&local, "%Y-%m-%d %H:%M:%S") << std::endl;
+
+            }else if(std::filesystem::is_directory(File)){
+                static const std::string units[] = {"B", "KB", "MB", "GB", "TB"}; //类型
+                std::filesystem::file_time_type Last_write_time = std::filesystem::last_write_time(File);
+                std::string File_name = File.filename().string();
+                auto size = GetDirectorySize(File);
+                int i = 0;
+                double Byte = static_cast<double>(size);
+                while (Byte >= 1024.0 && i < 4) {
+                    Byte /= 1024.0;
+                    i++;
+                }
+                auto sctp = std::chrono::time_point_cast<std::chrono::system_clock::duration>(Last_write_time - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now());
+                std::time_t tt = std::chrono::system_clock::to_time_t(sctp);
+                std::tm local = *std::localtime(&tt);
+                std::cout << "Directory name: " << File_name << std::endl;
+                std::cout << "Directory size: " << std::fixed << std::setprecision(2) << Byte << units[i] << std::endl;
+                std::cout << "Last write time: " << std::put_time(&local, "%Y-%m-%d %H:%M:%S") << std::endl;
+
+            }else{
+                std::cout << "\033[31mThe file cannot be opened!" << "\033[0m\n";
             }
+        }else if(Tokens[0] == "whoami"){
+            std::cout << name << std::endl;
         }
     }
     return 0;

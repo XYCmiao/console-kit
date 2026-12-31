@@ -36,3 +36,9 @@ elif sys.argv[1] == 'Version':
         build = data["build"]
         print(f"{'NAME':<15}{'VERSION':<15}{'BUILD'}")
         print(f"{name:<15}{version:<15}{build}")
+elif sys.argv[1] == 'Help':
+    Gen = p.parent.parent.parent #获取当前文件的根目录
+    with open(Gen / 'config' / 'datas.json', 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    for Line in data['helps']:
+        print(f'{Line}')
